@@ -9,10 +9,18 @@ extern "C" {
 typedef enum {
     AI_COMMAND_TOGGLE, AI_COMMAND_START, AI_COMMAND_STOP, AI_COMMAND_PROVISION
 } ai_command_t;
-typedef enum { AI_MESSAGE_EVENT, AI_MESSAGE_COMMAND } ai_message_kind_t;
+typedef enum { AI_PRESS, AI_RELEASE, AI_CANCEL } ai_input_action_t;
+typedef struct {
+    ai_input_action_t action;
+    uint32_t press;
+    uint32_t session;
+    uint64_t at_us;
+} ai_input_t;
+typedef enum { AI_MESSAGE_EVENT, AI_MESSAGE_COMMAND, AI_MESSAGE_INPUT } ai_message_kind_t;
 typedef struct {
     ai_message_kind_t kind;
-    union { ai_event_t event; ai_command_t command; } data;
+    uint32_t round; /* Round-bound backend events; zero for session events. */
+    union { ai_event_t event; ai_command_t command; ai_input_t input; } data;
 } ai_message_t;
 
 typedef struct {
@@ -23,6 +31,9 @@ typedef struct {
     void (*provision)(void *ctx); /* NULL when this target has no Wi-Fi setup. */
     void (*describe_network)(void *ctx, char *text, size_t capacity);
     void (*network_text)(void *ctx, const char *text);
+    bool automatic;
+    uint32_t (*monotonic)(void *ctx);
+    int (*input)(void *ctx, const ai_input_t *input, uint32_t round, bool interrupt);
 } ai_controller_ops_t;
 typedef struct {
     ai_app_t app;
@@ -30,6 +41,8 @@ typedef struct {
     uint32_t description_at;
     bool description_valid;
     char description[128];
+    uint32_t retry_at, retry_delay, press, round;
+    bool pending, waiting_for_clock, recovering;
 } ai_controller_t;
 
 /* Platform callbacks enqueue copied messages; only the owner calls these APIs.

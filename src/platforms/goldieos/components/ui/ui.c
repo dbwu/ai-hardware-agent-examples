@@ -20,6 +20,25 @@ static char network[128] = "Starting Wi-Fi...";
 #endif
 static bool dirty = true, visible;
 static int touch_x, touch_y, touch_pressure;
+#ifdef AI_DIALOG_PUSH_TO_TALK
+typedef struct { uint32_t id, session; } press_t;
+static press_t pointer_press, key_press;
+static uint32_t press_serial;
+
+/* lock also orders cancellation and physical release with LVGL press. */
+static void input(press_t *press, ai_input_action_t action, const char *source) {
+    if (action == AI_PRESS) {
+        if (pointer_press.id || key_press.id || !visible || !latest.active ||
+            (latest.state != AI_LISTENING && latest.state != AI_SPEAKING)) return;
+        if (!++press_serial) ++press_serial;
+        *press = (press_t){.id = press_serial, .session = latest.session};
+    } else if (!press->id) return;
+    ws_input(action, press->id, press->session);
+    printf("[unified] PTT input source=%s action=%d press=%lu\n",
+           source, (int)action, (unsigned long)press->id);
+    if (action != AI_PRESS) *press = (press_t){0};
+}
+#endif
 static uint16_t pixels[AI_SCREEN_WIDTH * 20];
 static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *data) {
     ws_board_display_write(area->x1,area->y1,area->x2-area->x1+1,
@@ -33,7 +52,19 @@ static void read_touch(lv_indev_t *input, lv_indev_data_t *data) {
     data->state = touch_pressure && visible ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
     goldie_mutex_unlock(&lock);
 }
-static void command(ai_ui_command_t action) { ws_command(action == AI_UI_PROVISION ? AI_COMMAND_PROVISION : AI_COMMAND_TOGGLE); }
+static void command(ai_ui_command_t action) {
+#ifdef AI_DIALOG_PUSH_TO_TALK
+    goldie_mutex_lock(&lock);
+    if (action == AI_UI_PRESS && touch_pressure) input(&pointer_press, AI_PRESS, "lvgl-start");
+    if (action == AI_UI_RELEASE) input(&pointer_press, AI_RELEASE, "lvgl-start");
+    if (action == AI_UI_CANCEL) input(&pointer_press, AI_CANCEL, "lvgl-start");
+    goldie_mutex_unlock(&lock);
+#elif defined(AI_DIALOG_AUTO)
+    (void)action;
+#else
+    ws_command(action == AI_UI_PROVISION ? AI_COMMAND_PROVISION : AI_COMMAND_TOGGLE);
+#endif
+}
 static int ui_task(void *ctx) {
     (void)ctx;
     lv_init(); lv_tick_set_cb(sys_now);
@@ -60,15 +91,42 @@ static int ui_task(void *ctx) {
     return 0;
 }
 static void show(void) { goldie_mutex_lock(&lock); visible = true; dirty = true; goldie_mutex_unlock(&lock); }
-static void hide(void) { ws_command(AI_COMMAND_STOP); goldie_mutex_lock(&lock); visible = false; goldie_mutex_unlock(&lock); }
+static void hide(void) {
+#ifndef PLATFORM_TYPE_WIN
+    ws_command(AI_COMMAND_STOP);
+#endif
+    goldie_mutex_lock(&lock);
+#ifdef AI_DIALOG_PUSH_TO_TALK
+    input(&pointer_press, AI_CANCEL, "page-hide");
+    input(&key_press, AI_CANCEL, "page-hide");
+    touch_pressure = 0;
+#endif
+    visible = false;
+    goldie_mutex_unlock(&lock);
+}
 static void touch(int pressure, int x, int y) {
     goldie_mutex_lock(&lock);
+#ifdef AI_DIALOG_PUSH_TO_TALK
+    /* Stop capture at native release without waiting for the next LVGL
+     * input poll. LVGL still decides who owns the initial press. */
+    if (!pressure) input(&pointer_press, AI_RELEASE, "pointer-release");
+#endif
     touch_pressure = pressure; touch_x = x; touch_y = y;
     goldie_mutex_unlock(&lock);
 }
 static void key(int pressure, int value) {
+#ifdef AI_DIALOG_PUSH_TO_TALK
+    if (value == 301) {
+        goldie_mutex_lock(&lock);
+        input(&key_press, pressure ? AI_PRESS : AI_RELEASE, "native-key");
+        goldie_mutex_unlock(&lock);
+    }
+#elif defined(AI_DIALOG_AUTO)
+    (void)pressure; (void)value;
+#else
     if (pressure && value == 300) ws_command(AI_COMMAND_STOP);
     if (pressure && value == 301) ws_command(AI_COMMAND_TOGGLE);
+#endif
 }
 static App_t app = {"Unified AI", show, hide, hide, show, touch, key, NULL, 0};
 int ws_ui_init(void) {
@@ -82,7 +140,15 @@ int ws_ui_init(void) {
     return goldie_run_app(&app);
 }
 void ws_ui_render(void *ctx, const ai_view_t *view) {
-    (void)ctx; goldie_mutex_lock(&lock); latest = *view; dirty = true; goldie_mutex_unlock(&lock);
+    (void)ctx;
+    goldie_mutex_lock(&lock);
+#ifdef PLATFORM_TYPE_WIN
+    if (ai_screen_view_changed(&latest, view)) dirty = true;
+#else
+    dirty = true;
+#endif
+    latest = *view;
+    goldie_mutex_unlock(&lock);
 }
 void ws_ui_network(const char *text) {
     goldie_mutex_lock(&lock);

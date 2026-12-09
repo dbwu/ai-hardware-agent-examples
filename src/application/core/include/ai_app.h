@@ -31,6 +31,9 @@ typedef struct {
     bool network_up;
     bool active;
     int error;
+    uint32_t session;
+    /* Presentation facts filled by the Windows owner when publishing a view. */
+    bool capture_running, playback_running, retrying;
 } ai_view_t;
 
 typedef struct {
@@ -38,6 +41,7 @@ typedef struct {
     int (*start)(void *ctx, uint32_t session);
     int (*stop)(void *ctx);
     void (*render)(void *ctx, const ai_view_t *view);
+    bool require_cleanup;
 } ai_app_ops_t;
 
 typedef struct {
@@ -45,6 +49,7 @@ typedef struct {
     ai_view_t view;
     uint32_t session;
     uint32_t connecting_since;
+    int cleanup_error;
 } ai_app_t;
 
 /* Single owner/event-loop API, no allocation, OS, SDK or GUI dependencies.

@@ -3,7 +3,7 @@
 #include "ai_app.h"
 #include <stddef.h>
 
-typedef enum { AI_UI_TOGGLE, AI_UI_PROVISION } ai_ui_command_t;
+typedef enum { AI_UI_TOGGLE, AI_UI_PROVISION, AI_UI_PRESS, AI_UI_RELEASE, AI_UI_CANCEL } ai_ui_command_t;
 int ai_ui_init(void (*command)(ai_ui_command_t));
 /* Thread-safe, copy-only updates; LVGL is owned by a dedicated UI task. */
 void ai_ui_render(void *unused, const ai_view_t *view);

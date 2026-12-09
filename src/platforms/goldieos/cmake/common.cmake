@@ -1,4 +1,3 @@
-
 # Limit application-owned interfaces to their direct consumers. Vendor BSP includes
 # remain target-wide because its CMake builds a single executable.
 function(goldieos_source_interfaces source)
@@ -26,7 +25,6 @@ function(unified_goldieos_common target backend)
         "${UNIFIED_SOURCE_ROOT}/platforms/goldieos/entry/app.c"
         "${UNIFIED_SOURCE_ROOT}/application/core/ai_app.c"
         "${UNIFIED_SOURCE_ROOT}/application/core/ai_controller.c"
-        "${UNIFIED_SOURCE_ROOT}/application/services/cloud/ai_cloud.c"
         "${UNIFIED_SOURCE_ROOT}/application/services/media/ai_audio.c"
         "${UNIFIED_SOURCE_ROOT}/application/services/media/ai_playback.c"
         "${UNIFIED_SOURCE_ROOT}/application/services/network/ai_provision.c"
@@ -40,7 +38,7 @@ function(unified_goldieos_common target backend)
         "${UNIFIED_SOURCE_ROOT}/application/services/media/include" "${UNIFIED_SOURCE_ROOT}/application/services/network/include"
         "${UNIFIED_SOURCE_ROOT}/application/ui/include" "${GOLDIEOS_ROOT}/platform")
     goldieos_component_config(${target})
-    goldieos_component_media(${target})
+    goldieos_component_media(${target} ${backend})
     goldieos_component_network(${target} ${backend})
     goldieos_component_runtime(${target} ${backend})
     goldieos_component_sdk(${target} ${backend})
@@ -48,7 +46,15 @@ function(unified_goldieos_common target backend)
     set(port "${UNIFIED_SOURCE_ROOT}/platforms/goldieos")
     goldieos_source_interfaces("${port}/entry/app.c" app media network config ui runtime)
     goldieos_source_interfaces("${port}/components/config/config.c" config runtime)
-    goldieos_source_interfaces("${port}/components/media/media.c" media app)
+    if(backend STREQUAL "windows")
+        goldieos_source_interfaces("${port}/components/media/windows/media.c" media)
+        goldieos_source_interfaces("${port}/components/runtime/windows/runtime.c" media)
+        goldieos_source_interfaces("${UNIFIED_SOURCE_ROOT}/application/services/cloud/ai_cloud_windows.c" media app)
+        target_sources(${target} PRIVATE "${UNIFIED_SOURCE_ROOT}/application/services/cloud/ai_cloud_windows.c")
+    else()
+        goldieos_source_interfaces("${port}/components/media/media.c" media app)
+        target_sources(${target} PRIVATE "${UNIFIED_SOURCE_ROOT}/application/services/cloud/ai_cloud.c")
+    endif()
     goldieos_source_interfaces("${port}/components/ui/ui.c" ui app)
     goldieos_source_interfaces("${port}/components/network/${backend}/network.c" network)
     goldieos_source_interfaces("${port}/components/runtime/${backend}/runtime.c" runtime)

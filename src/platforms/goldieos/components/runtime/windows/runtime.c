@@ -2,11 +2,19 @@
 #include <windows.h>
 #include <time.h>
 #include "runtime.h"
+#include "ws_win_media.h"
 #include "ws_board.h"
 #include "driver_manager.h"
 extern int convai_platform_win_init(void);
 extern int win_device_id(char *, size_t);
 unsigned int sys_now(void) { return GetTickCount(); }
+uint64_t ws_media_now_us(void) {
+    LARGE_INTEGER counter, frequency;
+    QueryPerformanceCounter(&counter);
+    QueryPerformanceFrequency(&frequency);
+    return (uint64_t)(counter.QuadPart / frequency.QuadPart) * 1000000u +
+           (uint64_t)(counter.QuadPart % frequency.QuadPart) * 1000000u / frequency.QuadPart;
+}
 void ws_runtime_prepare(void) {
     wait_drv(DISP_DRV_INDEX); wait_drv(I2S_DRV_INDEX);
     ws_board_prepare();

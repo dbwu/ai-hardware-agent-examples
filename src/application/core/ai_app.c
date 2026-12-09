@@ -8,8 +8,10 @@ static void render(ai_app_t *app) {
 static void stop(ai_app_t *app, int error) {
     bool active = app->view.active;
     app->view.active = false;
+    app->view.session = 0;
     ++app->session; /* Invalidate callbacks already queued by the previous session. */
-    int rc = active ? app->ops.stop(app->ops.ctx) : 0;
+    int rc = active ? app->ops.stop(app->ops.ctx) : app->cleanup_error;
+    if (app->ops.require_cleanup) app->cleanup_error = rc;
     app->view.error = error ? error : rc;
     app->view.state = app->view.error ? AI_ERROR :
         (app->view.network_up ? AI_READY : AI_OFFLINE);
@@ -47,9 +49,10 @@ void ai_app_dispatch(ai_app_t *app, const ai_event_t *event, uint32_t now_ms) {
     case AI_TOGGLE:
         if (app->view.active) {
             stop(app, 0);
-        } else if (app->view.network_up) {
-            ++app->session;
+        } else if (app->view.network_up && !app->cleanup_error) {
+            if (!++app->session) ++app->session;
             app->view.active = true;
+            app->view.session = app->session;
             app->view.error = 0;
             app->view.state = AI_CONNECTING;
             app->connecting_since = now_ms;

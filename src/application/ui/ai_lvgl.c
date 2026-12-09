@@ -1,9 +1,24 @@
 #include "ai_lvgl.h"
 #include "ai_screen.h"
 #include "lvgl.h"
+static lv_obj_t *state_label, *network_label;
+#ifndef AI_DIALOG_AUTO
 static void (*on_command)(ai_ui_command_t);
-static lv_obj_t *state_label, *network_label, *toggle_label, *toggle_button;
+static lv_obj_t *toggle_button;
+#ifdef AI_DIALOG_PUSH_TO_TALK
+static void hold(lv_event_t *event) {
+    switch (lv_event_get_code(event)) {
+    case LV_EVENT_PRESSED: on_command(AI_UI_PRESS); break;
+    case LV_EVENT_RELEASED: on_command(AI_UI_RELEASE); break;
+    case LV_EVENT_PRESS_LOST: on_command(AI_UI_CANCEL); break;
+    default: break;
+    }
+}
+#else
+static lv_obj_t *toggle_label;
 static void toggle(lv_event_t *event) { (void)event; on_command(AI_UI_TOGGLE); }
+#endif
+#endif
 #ifndef AI_UI_NO_PROVISION
 static void provision(lv_event_t *event) { (void)event; on_command(AI_UI_PROVISION); }
 #endif
@@ -16,7 +31,11 @@ static lv_obj_t *label(lv_obj_t *parent, int x, int y, int width, const char *te
     return obj;
 }
 void ai_lvgl_create(const char *board_name, void (*command)(ai_ui_command_t)) {
+#ifdef AI_DIALOG_AUTO
+    (void)command;
+#else
     on_command = command;
+#endif
     lv_obj_t *screen = lv_screen_active();
     lv_obj_remove_flag(screen, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_style_bg_color(screen, lv_color_hex(AI_SCREEN_BACKGROUND), 0);
@@ -28,13 +47,22 @@ void ai_lvgl_create(const char *board_name, void (*command)(ai_ui_command_t)) {
 #else
     network_label = label(screen, AI_SCREEN_LEFT, AI_SCREEN_NETWORK_Y, AI_SCREEN_TEXT_WIDTH, "Starting Wi-Fi...");
 #endif
+#ifndef AI_DIALOG_AUTO
     toggle_button = lv_button_create(screen);
     lv_obj_set_pos(toggle_button, AI_SCREEN_LEFT, AI_SCREEN_BUTTON_Y);
     lv_obj_set_size(toggle_button, AI_SCREEN_TOGGLE_WIDTH, AI_SCREEN_BUTTON_HEIGHT);
+#ifdef AI_DIALOG_PUSH_TO_TALK
+    lv_obj_add_event_cb(toggle_button, hold, LV_EVENT_PRESSED, NULL);
+    lv_obj_add_event_cb(toggle_button, hold, LV_EVENT_RELEASED, NULL);
+    lv_obj_add_event_cb(toggle_button, hold, LV_EVENT_PRESS_LOST, NULL);
+    lv_obj_t *toggle_label = lv_label_create(toggle_button);
+#else
     lv_obj_add_event_cb(toggle_button, toggle, LV_EVENT_CLICKED, NULL);
     toggle_label = lv_label_create(toggle_button);
+#endif
     lv_label_set_text(toggle_label, AI_SCREEN_START); lv_obj_center(toggle_label);
     lv_obj_add_state(toggle_button, LV_STATE_DISABLED);
+#endif
 #ifndef AI_UI_NO_PROVISION
     lv_obj_t *wifi = lv_button_create(screen);
     lv_obj_set_pos(wifi, AI_SCREEN_WIFI_X, AI_SCREEN_BUTTON_Y);
@@ -48,8 +76,14 @@ void ai_lvgl_render(const ai_view_t *view) {
     char status[80];
     ai_screen_status(view, status, sizeof(status));
     lv_label_set_text(state_label, status);
+#ifdef AI_DIALOG_PUSH_TO_TALK
+    if (view->active && (view->state == AI_LISTENING || view->state == AI_SPEAKING))
+        lv_obj_remove_state(toggle_button, LV_STATE_DISABLED);
+    else lv_obj_add_state(toggle_button, LV_STATE_DISABLED);
+#elif !defined(AI_DIALOG_AUTO)
     lv_label_set_text(toggle_label, view->active ? AI_SCREEN_STOP : AI_SCREEN_START);
     if (view->network_up) lv_obj_remove_state(toggle_button, LV_STATE_DISABLED);
     else lv_obj_add_state(toggle_button, LV_STATE_DISABLED);
+#endif
 }
 void ai_lvgl_network(const char *text) { lv_label_set_text(network_label, text); }
