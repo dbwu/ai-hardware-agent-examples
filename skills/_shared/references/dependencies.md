@@ -11,13 +11,13 @@
 | MinGW / WinLibs 13.2.0 | 官方 Windows ZIP | 官方校验文件 |
 | ConvAI SDK 26.8.0 | 优先工程配套包，再使用固定下载地址 | 项目记录的发布包 SHA-256 |
 | ESP-IDF 6.1 | 固定版本及子模块，执行对应 install.bat | 固定版本；其工具安装由 IDF 管理 |
-| WS63 编译、链接和签名工具 | 规范化缓存、兼容 examples 工具、本地归档或公开仓固定 commit | 归档 SHA-256，或固定 commit 加 3 个关键文件 SHA-256 |
+| WS63 编译、链接和签名工具 | 工具缓存、本地归档或其解压缓存、清单配置的 HTTPS 归档、公开仓固定 commit | 归档按 SHA-256 校验，公开仓核对 commit 和 3 个关键文件的 SHA-256 |
 
 工具明确路径与已有环境优先。Python/Git 缺失时可通过 winget 用户级安装；没有 winget 时明确提供工具路径或先准备 App Installer。不自动升级已固定依赖。WS63 的完整来源顺序、公开仓路径和示例见 [Hoperun 参考](hoperun.md)；ESP 已有 EIM 环境见 [ESP-IDF 参考](esp-idf.md)。
 
 ## 内部归档与显式目录
 
-润和单板可直接指定已知 HTTPS 工具归档，无需修改公共清单：
+润和单板仅在显式传入 `-Ws63ExamplesRoot "<旧工程>/examples/goldieos"` 时使用本地旧工程工具，不扫描仓内 `examples`。如需直接指定 HTTPS 工具归档，可使用以下命令。
 
 ```powershell
 & "<repo>/skills/_shared/scripts/build.ps1" -Target hoperun-app -RepoRoot "<repo>" -PrepareOnly `

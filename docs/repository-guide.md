@@ -1,6 +1,6 @@
 # 上库清单与逐文件说明
 
-更新日期：2026-12-16。以当前 unified-app 实际文件为准，路径相对于该目录；板级头文件已分别移入 src/boards/esp32/include 与 src/boards/ws63/include。本清单重整了此前分散的新增文件附录，并纳入构建 Skill 下载与准备脚本。当前媒体及 SDK 适配仍含故障定位用诊断输出，不能视为已完成诊断清理。尚未执行暂存、提交或推送。
+2026-12-18 更新。路径相对于 unified-app。清单包含构建 Skill、工具链准备脚本、测试和两套 UI 预览工具。当前媒体及 SDK 适配仍含故障定位用诊断输出。
 
 ## 当前验证状态与提交范围
 
@@ -15,7 +15,9 @@
 
 润和长回答专项结论与原始 GoldieOS 示例差异见 [音频定位记录](hoperun-audio-investigation.md)。播放循环间隔包含阻塞写入，不可直接当作线程饥饿时长；最新增加被动交付诊断，保留 21/22 优先级及其他播放、poll 和 TLS 行为，未认定根因修复。
 
-提交下面列出的源码、配置模板、构建入口、测试、文档和必要依赖。SDK 三个平台库及 LVGL 源码归档为构建依赖；原始 SDK tar 可选归档。GoldieOS 运行归档、逐文件清单及构建适配上库，应用构建不依赖外部示例工程。编译器和链接/签名工具包放忽略的 manifests/缓存，可复用兼容 examples 工具、本地导入或下载；公开来源固定 commit，HTTPS 归档固定 SHA-256。无需为工具复用把历史 examples 纳入本清单；详见 third_party/goldieos/README.md。
+提交下面列出的源码、配置模板、构建入口、测试、文档和必要依赖。SDK 三个平台库及 LVGL 源码归档为构建依赖，原始 SDK tar 可选归档。GoldieOS 运行归档、逐文件清单及构建适配上库。旧 `examples/` 目录已移除，构建不再自动查找该目录。
+
+WS63 编译器、链接器、签名器和缓存不上库。默认复用已校验的工具缓存或清单归档，缺少这些来源时在线从公开仓固定 commit 按需下载。仅在显式指定 `Ws63ExamplesRoot` 时从本地旧工程导入工具。参见 [Hoperun 构建说明](../skills/_shared/references/hoperun.md)。
 
 ## 不提交的本地文件
 
@@ -38,19 +40,19 @@ src/boards/esp32/common/esp32s3 为两块 ESP 板的共用实现，不代表 WS6
 
 | 目录 | 文本文件数（递归） | 行数（递归） |
 |---|---:|---:|
-| `./（项目合计）` | 247 | 28933 |
+| `./（项目合计）` | 252 | 30231 |
 | `config/` | 7 | 66 |
-| `docs/` | 24 | 4921 |
+| `docs/` | 24 | 4937 |
 | `docs/training/` | 9 | 1146 |
-| `skills/` | 18 | 1316 |
-| `skills/_shared/` | 10 | 1178 |
+| `skills/` | 18 | 1339 |
+| `skills/_shared/` | 10 | 1199 |
 | `skills/_shared/manifests/` | 1 | 50 |
-| `skills/_shared/references/` | 3 | 159 |
-| `skills/_shared/scripts/` | 4 | 605 |
-| `skills/_shared/tests/` | 2 | 364 |
+| `skills/_shared/references/` | 3 | 165 |
+| `skills/_shared/scripts/` | 4 | 600 |
+| `skills/_shared/tests/` | 2 | 384 |
 | `skills/build-hoperun-simulator/` | 2 | 34 |
 | `skills/build-hoperun-simulator/agents/` | 1 | 4 |
-| `skills/build-hoperun-ws63/` | 2 | 36 |
+| `skills/build-hoperun-ws63/` | 2 | 38 |
 | `skills/build-hoperun-ws63/agents/` | 1 | 4 |
 | `skills/build-lrd/` | 2 | 34 |
 | `skills/build-lrd/agents/` | 1 | 4 |
@@ -164,10 +166,11 @@ src/boards/esp32/common/esp32s3 为两块 ESP 板的共用实现，不代表 WS6
 | `third_party/convai-sdk-26.8.0/include/` | 4 | 602 |
 | `third_party/convai-sdk-26.8.0/include/convai/` | 4 | 602 |
 | `third_party/goldieos/` | 3 | 9003 |
-| `tools/` | 5 | 282 |
+| `tools/` | 10 | 1539 |
+| `tools/ui-design-static/` | 5 | 1257 |
 | `tools/ui-preview/` | 3 | 189 |
 
-根目录直属文本文件：4 个，共 303 行；已包含在项目合计中。
+根目录直属文本文件：4 个，共 305 行；已包含在项目合计中。
 
 ## 根目录、文档与 ESP 应用入口
 
@@ -186,9 +189,9 @@ src/boards/esp32/common/esp32s3 为两块 ESP 板的共用实现，不代表 WS6
 | `docs/stage0-contracts.md` | 247 | 阶段 0 四目标能力基线、会话与测试协议草案、首批验收用例、待确认项和退出条件 |
 | `docs/board-comparison.md` | 326 | 芯片平台、三款板级实现和 Hoperun Windows 模拟器对比及当前验收状态 |
 | `CMakeLists.txt` | 22 | 轻量构建分发；默认 ESP32-S3，支持 GoldieOS WS63/Windows，阻止跨目标复用缓存 |
-| `README.md` | 217 | 更新媒体契约归属 |
-| `docs/repository-guide.md` | 596 | 同步文件用途及行数 |
-| `docs/validation.md` | 861 | 记录测试、四目标构建及产物哈希 |
+| `README.md` | 219 | 更新媒体契约归属 |
+| `docs/repository-guide.md` | 604 | 同步文件用途及行数 |
+| `docs/validation.md` | 867 | 记录测试、四目标构建及产物哈希 |
 | `dependencies.lock` | 40 | 锁定组件版本和内容校验值；应与 manifest 一起提交 |
 | `src/platforms/esp_idf/cmake/components/main/CMakeLists.txt` | 3 | 注册应用入口组件及其依赖 |
 | `src/platforms/esp_idf/cmake/components/main/Kconfig.projbuild` | 28 | menuconfig 中的 Agent、鉴权、服务地址、音量与播放缓冲选项；默认鉴权值为空 |
@@ -450,7 +453,7 @@ git add --dry-run -- .
 
 确认新增文件、删除旧网页文件的变更和忽略范围后再执行暂存/提交。不要只提交已跟踪文件而遗漏 src/boards/ws63/hoperun、src/application/services/network、WS63/Windows 源码及测试。实际内容以当前 Git 差异为准，模板中的鉴权保持为空。
 
-## Windows 构建 skills（2026-12-16 更新）
+## Windows 构建 skills（2026-12-18 更新）
 
 四个独立入口和共用资源都位于 skills。_shared 不放 SKILL.md，不注册为第五个 skill。以下文本文件上库；真实二进制归档、manifests/cache、local.json 与所有 build/ 下的回执、下载缓存和日志忽略。共用实现按最新 GoldieOS 组件架构工作；工具准备与构建分别生成回执，烧写和设备日志采集尚未接入。
 
@@ -460,21 +463,21 @@ git add --dry-run -- .
 | `skills/build-lrd/agents/openai.yaml` | 4 | 该目标的显示名称及调用提示。 |
 | `skills/build-szpi/SKILL.md` | 30 | 独立目标入口、调用条件、参数、产物与验收边界。 |
 | `skills/build-szpi/agents/openai.yaml` | 4 | 该目标的显示名称及调用提示。 |
-| `skills/build-hoperun-ws63/SKILL.md` | 32 | 独立目标入口、调用条件、参数、产物与验收边界。 |
+| `skills/build-hoperun-ws63/SKILL.md` | 34 | 独立目标入口、调用条件、参数、产物与验收边界。 |
 | `skills/build-hoperun-ws63/agents/openai.yaml` | 4 | 该目标的显示名称及调用提示。 |
 | `skills/build-hoperun-simulator/SKILL.md` | 30 | 独立目标入口、调用条件、参数、产物与验收边界。 |
 | `skills/build-hoperun-simulator/agents/openai.yaml` | 4 | 该目标的显示名称及调用提示。 |
 | `skills/_shared/scripts/build.ps1` | 177 | 共用构建引擎、工具来源参数、输出隔离及准备/构建双回执。 |
 | `skills/_shared/scripts/dependencies.ps1` | 226 | 本地/缓存/HTTPS 归档校验、有限重试、超时、解压与来源记录。 |
-| `skills/_shared/scripts/ws63-tools.ps1` | 122 | 复用 examples 完整工具目录、公开仓固定 commit 按需获取、关键文件校验及规范化缓存。 |
+| `skills/_shared/scripts/ws63-tools.ps1` | 117 | 选择缓存或归档，按固定 commit 下载工具，校验并缓存。支持通过 Ws63ExamplesRoot 显式导入旧工程工具。 |
 | `skills/_shared/scripts/esp-idf.ps1` | 80 | ESP-IDF 安装、EIM 环境复用和合并镜像。 |
 | `skills/_shared/manifests/dependencies.json` | 50 | 版本、来源与 SHA-256；新增 WS63 公开仓固定 commit、工具路径和关键文件校验值。 |
-| `skills/_shared/references/hoperun.md` | 61 | 独立 Hoperun 单板/模拟器、运行归档与工具包要求。 |
+| `skills/_shared/references/hoperun.md` | 67 | 独立 Hoperun 单板/模拟器、运行归档与工具包要求。 |
 | `skills/_shared/references/esp-idf.md` | 38 | ESP 两板安装、离线和 EIM 使用。 |
 | `skills/_shared/references/dependencies.md` | 60 | 清单、本地包、来源和验证边界。 |
 | `skills/_shared/tests/dependencies.tests.ps1` | 222 | 22 个下载、重试、校验、缓存、离线和参数行为用例，不依赖真实网络。 |
-| `skills/_shared/tests/ws63-tools.tests.ps1` | 142 | 13 个 WS63 完整资源复制、来源、校验、离线缓存与路径边界用例。 |
-| `docs/changes-build-skills-2026-12-16.md` | 57 | 工具链下载更新的逐文件变更、验证范围及胶片交付说明。 |
+| `skills/_shared/tests/ws63-tools.tests.ps1` | 162 | 14 项测试覆盖忽略仓内示例、显式导入、固定版本下载选择、完整资源复制、校验、离线缓存及路径边界。 |
+| `docs/changes-build-skills-2026-12-16.md` | 59 | 工具链下载更新的逐文件变更、验证范围及胶片交付说明。 |
 
 ## 第一批组件依赖优化新增文件（2026-10-14）
 
@@ -575,6 +578,11 @@ git add --dry-run -- .
 | `tools/ui-preview/CMakeLists.txt` | 30 | Windows LVGL 预览独立构建入口。 |
 | `tools/ui-preview/main.c` | 132 | Windows 显示、鼠标输入、模拟状态及板名切换。 |
 | `tools/ui-preview/README.md` | 27 | 预览操作、构建要求与范围。 |
+| `tools/ui-design-static/CMakeLists.txt` | 8 | 复用预览窗口和 LVGL 配置，构建独立的静态设计预览程序。 |
+| `tools/ui-design-static/README.md` | 18 | 静态设计预览的构建与运行方法，以及和正式 UI 预览的区别。 |
+| `tools/ui-design-static/product_ui_design.c` | 193 | 静态页面布局和模拟点击逻辑，不连接硬件或云服务。 |
+| `tools/ui-design-static/design_font.c` | 992 | 静态预览使用的 LVGL 字形子集和位图数据。 |
+| `tools/ui-design-static/generate_design_font.py` | 46 | 从页面源码提取所需字符，用本机字体重新生成预览字形。 |
 
 ## Linux / Raspberry Pi 3 Model B 桌面演示
 

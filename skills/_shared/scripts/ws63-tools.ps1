@@ -107,11 +107,6 @@ function Get-Ws63Toolchain {
     if ($Ws63ExamplesRoot) { return Get-Ws63RepositoryTools $manifest.ws63_repository $Ws63ExamplesRoot }
     $normalized = Join-Path $CacheRoot "ws63-repository-$($manifest.ws63_repository.revision)/.complete"
     if (Test-Path -LiteralPath $normalized) { return Get-Ws63RepositoryTools $manifest.ws63_repository }
-    $examples = Join-Path $RepoRoot 'examples/goldieos'
-    $localTools = Join-Path $examples 'tools/build/tools'
-    if (Test-Path -LiteralPath (Join-Path $localTools 'ws63_link_v4.exe')) {
-        return Get-Ws63RepositoryTools $manifest.ws63_repository $examples
-    }
     $archiveSpec = $manifest.ws63_tools
     $localPackage = $archiveSpec.PSObject.Properties['local_path'] -and $archiveSpec.local_path -and (Test-Path -LiteralPath (Join-Path $manifestDirectory $archiveSpec.local_path))
     $cachedPackage = Test-Path -LiteralPath (Join-Path $CacheRoot "ws63_tools-$($archiveSpec.sha256.ToLowerInvariant())/.complete")

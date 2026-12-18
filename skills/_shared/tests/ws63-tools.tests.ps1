@@ -2,7 +2,8 @@ param([Parameter(Mandatory)][string]$TestRoot)
 . (Join-Path $PSScriptRoot '../scripts/dependencies.ps1')
 . (Join-Path $PSScriptRoot '../scripts/ws63-tools.ps1')
 $fixture = Join-Path ([IO.Path]::GetFullPath($TestRoot)) ([guid]::NewGuid().ToString('N'))
-$examples = Join-Path $fixture 'examples'
+$RepoRoot = $fixture
+$examples = Join-Path $RepoRoot 'examples/goldieos'
 $toolBase = Join-Path $examples 'tools/build/tools'
 $compiler = Join-Path $toolBase 'compiler/riscv/cc_riscv32_musl_105/cc_riscv32_musl_fp_win'
 $resources = @('bin/riscv32-linux-musl-gcc.exe','bin/riscv32-linux-musl-as.exe',
@@ -58,8 +59,33 @@ function Get-HostTool { $script:externalCalls++; throw 'Unexpected host tool loo
 function Invoke-BuildCommand { $script:externalCalls++; throw 'Unexpected external command' }
 function Invoke-WebRequest { $script:externalCalls++; throw 'Unexpected network request' }
 
-$normalized = Get-Ws63RepositoryTools $spec $examples
-Case 'local examples preserve the complete compiler resource tree' {
+$manifest = [pscustomobject]@{ws63_repository=$spec;ws63_tools=[pscustomobject]@{sha256=('2' * 64);url=$null}}
+$Ws63ToolsUrl = ''
+$Ws63ExamplesRoot = ''
+Case 'offline selection ignores valid in-tree examples unless explicitly requested' {
+    Expect-Failure { Get-Ws63Toolchain } 'Offline WS63 tools missing'
+    Assert-True ($script:externalCalls -eq 0) 'Offline miss attempted external work'
+    Assert-True (@(Get-ChildItem -LiteralPath $CacheRoot -Recurse -Force -Filter '.complete').Count -eq 0) 'Offline miss created a completed cache'
+}
+Case 'online selection falls back to the pinned repository without using in-tree examples' {
+    $Offline = $false
+    $DownloadAttempts = 1
+    function Get-HostTool { return 'fixture-git' }
+    function Invoke-BuildCommand($Exe,$Arguments) {
+        if ($Arguments -contains 'remote') {
+            Assert-True ($Arguments[-1] -eq $spec.repository) 'Git remote did not match the manifest repository'
+        }
+        if ($Arguments -contains 'fetch') {
+            Assert-True ($Arguments[-1] -eq $spec.revision) 'Git fetch did not pin the manifest revision'
+            throw 'Intercepted pinned Git fetch'
+        }
+    }
+    Expect-Failure { Get-Ws63Toolchain } 'Intercepted pinned Git fetch'
+}
+$Ws63ExamplesRoot = $examples
+$normalized = Get-Ws63Toolchain
+$Ws63ExamplesRoot = ''
+Case 'explicit examples preserve the complete compiler resource tree' {
     foreach ($relative in $resources) {
         $sourceFile = Join-Path $compiler $relative
         $cachedFile = Join-Path $normalized "compiler/$relative"
@@ -80,7 +106,7 @@ Case 'complete normalized cache works offline without source or Git' {
     $moved = Join-Path $fixture 'examples-moved'
     Move-Item -LiteralPath $examples -Destination $moved
     try {
-        Assert-True ((Get-Ws63RepositoryTools $spec) -eq $normalized) 'Offline normalized cache was not reused'
+        Assert-True ((Get-Ws63Toolchain) -eq $normalized) 'Offline normalized cache was not reused'
         Assert-True ($script:externalCalls -eq 0) 'Cache reuse attempted Git or networking'
     } finally { Move-Item -LiteralPath $moved -Destination $examples }
 }
@@ -95,12 +121,6 @@ for ($i=0; $i -lt $sourceFiles.Count; $i++) {
             Assert-True (@(Get-ChildItem -LiteralPath $CacheRoot -Recurse -Force -Filter '.complete').Count -eq 0) 'Bad source entered completed cache'
         } finally { [IO.File]::WriteAllBytes($path,$original) }
     }
-}
-Case 'offline cache miss never invokes Git or networking' {
-    $CacheRoot = Join-Path $fixture 'offline-miss'
-    Expect-Failure { Get-Ws63RepositoryTools $spec } 'Offline WS63 tools missing'
-    Assert-True ($script:externalCalls -eq 0) 'Offline miss attempted external work'
-    Assert-True (@(Get-ChildItem -LiteralPath $CacheRoot -Recurse -Force -Filter '.complete').Count -eq 0) 'Offline miss created a completed cache'
 }
 Case 'mismatched normalized cache marker is rejected' {
     $markerPath = Join-Path $normalized '.complete'

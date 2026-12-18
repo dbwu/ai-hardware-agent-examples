@@ -210,8 +210,10 @@ WS63 自动门户适配：润和预编译 DHCP 服务的实际应答缺少默认
 
 固定版本清单 skills/_shared/manifests/dependencies.json 上库；工具归档、manifests/cache 和内部覆盖清单 local.json 不上库。CMake、Ninja、MinGW 和 SDK 可按清单下载并核验 SHA-256；ESP-IDF 固定 v6.1，已有 EIM 可传 IdfToolsRoot 与其虚拟环境 PythonPath。归档默认最多尝试 3 次、每次超时 120 秒，校验通过后进入缓存；WS63 的 Git 获取使用有限重试和低速超时。
 
-WS63 默认复用规范化缓存、当前 examples/goldieos 的兼容工具或本地完整归档，缺失时从 PartnerEcoDep 公开示例仓的固定 commit 按需获取完整编译、链接和签名工具，校验后缓存。也可明确提供 GoldieosToolsRoot、Ws63ExamplesRoot，或成对的 Ws63ToolsUrl / Ws63ToolsSha256；显式来源互斥。复用的是工具，应用始终编译当前 src/platforms/goldieos/targets 入口；GoldieOS 运行依赖仍随项目提供。详见[依赖准备说明](skills/_shared/references/dependencies.md)与[Hoperun 构建说明](skills/_shared/references/hoperun.md)。
+WS63 默认先复用已校验的工具缓存，再使用清单中的本地归档、解压缓存或 HTTPS 归档。没有这些来源时，在线模式从 PartnerEcoDep 公开仓的固定 commit 按需下载编译器、链接器和签名器，校验后缓存。工程自带 GoldieOS 运行依赖，无需另行检出旧示例工程。
+
+构建脚本不自动扫描仓内 `examples`。如需复用旧工程工具，请传入 `-Ws63ExamplesRoot "<旧工程>/examples/goldieos"`。也可用 `GoldieosToolsRoot` 指向整理好的工具目录，或成对提供 `Ws63ToolsUrl` 和 `Ws63ToolsSha256`。三种显式来源互斥。详见[依赖准备说明](skills/_shared/references/dependencies.md)和[Hoperun 构建说明](skills/_shared/references/hoperun.md)。
 
 每个目标独立输出到 build/skills/<target>，共用依赖缓存。PrepareOnly 只准备工具链，写入 dependency-result.json 和 dependencies.log；不预取 ESP managed_components，不承诺完整离线工程已就绪。Offline 限制准备阶段下载和 IDF 安装，后续 ESP reconfigure 仍可能联网。编译成功的 build-result.json 关联准备回执并记录产物摘要，功能验收仍为 not_run，默认不烧写或启动。没有云凭据仍可编译，真实对话使用私有配置；干净 Windows 全链路和实机功能需分别验收。
 
-当前四个 Skill 没有烧写、设备串口日志监听/落盘或统一设备发现入口；上面的日志指构建日志。ESP-IDF 的 flash/monitor 和 examples 中的海思烧写工具可独立调用，尚未由 Skill 统一管理。未来若接入，烧写与采集需协调同一串口的所有权，外部查看器通过日志转发读取。
+当前四个 Skill 只记录构建日志，尚未集成烧写、串口日志采集和设备发现。ESP-IDF 的 flash/monitor 和单独准备的海思烧写工具仍可独立调用。未来若接入，烧写与采集需协调同一串口的所有权，外部查看器通过日志转发读取。

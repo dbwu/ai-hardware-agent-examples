@@ -19,7 +19,9 @@ description: 在 Windows 下载或复用润和 WS63 工具链，准备构建环�
 powershell -NoProfile -ExecutionPolicy Bypass -File "<RepoRoot>/skills/_shared/scripts/build.ps1" -Target hoperun-app -RepoRoot "<RepoRoot>" -PrepareOnly
 ```
 
-Windows x64、PowerShell 5.1+。默认复用完成校验的规范化缓存、当前工程 `examples/goldieos` 的兼容工具或本地完整归档；缺失时从公开 PartnerEcoDep 示例仓固定 commit 按需获取完整 Windows 编译器、链接器和签名器，核对 revision 及关键文件 SHA-256 后缓存。只复用示例仓工具，业务仍编译当前源码。可用 `Ws63ExamplesRoot` 明确指定旧 `examples/goldieos` 根，或用 `GoldieosToolsRoot` 提供规范化工具根；三种显式来源不得混用。
+Windows x64、PowerShell 5.1+。默认优先复用已校验的工具缓存或清单归档。没有可用的本地来源和已配置的归档 URL 时，在线模式从 PartnerEcoDep 公开仓的固定 commit 按需下载编译器、链接器和签名器，核对版本和三个关键文件的 SHA-256 后缓存。
+
+不自动查找仓内 `examples`。要复用旧工程工具，请传入 `-Ws63ExamplesRoot "<旧工程>/examples/goldieos"`。已有整理好的工具目录时可用 `-GoldieosToolsRoot`。应用始终使用当前工程源码。
 
 内部 HTTPS 归档使用成对的 `Ws63ToolsUrl`、`Ws63ToolsSha256`；`Ws63ToolsRelativeRoot` 默认 `.`，无后缀下载地址可加 `Ws63ToolsArchiveName`。这些参数仅限本目标，与 `GoldieosToolsRoot`、`Ws63ExamplesRoot` 互斥。运行依赖由项目固定归档提供，不恢复旧 `BspRoot` 参数。
 
